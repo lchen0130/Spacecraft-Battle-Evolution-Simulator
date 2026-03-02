@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Space Battle Replay</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #080818; color: #cdd6f4; font-family: 'Segoe UI', sans-serif; height: 100vh; display: flex; flex-direction: column; }
+  header { padding: 10px 20px; background: #0d0d2b; border-bottom: 1px solid #1e1e4a; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  header h1 { font-size: 1.1rem; color: #89b4fa; letter-spacing: 1px; }
+  .badge { font-size: 0.7rem; padding: 2px 8px; border-radius: 10px; font-weight: bold; }
+  .badge-a { background: #1e3a5f; color: #89dceb; }
+  .badge-b { background: #3a1e1e; color: #f38ba8; }
+  .main { display: flex; flex: 1; overflow: hidden; gap: 0; }
+  #arena-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 12px; background: #080818; }
+  #arena { border: 1px solid #1e1e4a; border-radius: 4px; background: #040410; }
+  .sidebar { width: 300px; background: #0d0d2b; border-left: 1px solid #1e1e4a; display: flex; flex-direction: column; overflow-y: auto; padding: 14px; gap: 12px; }
+  .panel { background: #11112e; border: 1px solid #1e1e4a; border-radius: 6px; padding: 12px; }
+  .panel h3 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: #6c7086; margin-bottom: 10px; }
+  .hp-bar-wrap { margin-bottom: 8px; }
+  .hp-label { display: flex; justify-content: space-between; font-size: 0.75rem; margin-bottom: 3px; }
+  .hp-bar { height: 8px; border-radius: 4px; background: #1e1e4a; overflow: hidden; }
+  .hp-fill { height: 100%; border-radius: 4px; transition: width 0.1s; }
+  .hp-fill-a { background: linear-gradient(90deg, #89dceb, #89b4fa); }
+  .hp-fill-b { background: linear-gradient(90deg, #f38ba8, #fab387); }
+  .heat-fill { background: linear-gradient(90deg, #a6e3a1, #f9e2af, #f38ba8); }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .stat-item { background: #080818; border-radius: 4px; padding: 6px 8px; }
+  .stat-label { font-size: 0.65rem; color: #6c7086; text-transform: uppercase; }
+  .stat-val { font-size: 0.95rem; font-weight: bold; }
+  .controls { padding: 10px 20px; background: #0d0d2b; border-top: 1px solid #1e1e4a; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  button { background: #1e1e4a; color: #cdd6f4; border: 1px solid #313166; border-radius: 5px; padding: 6px 14px; cursor: pointer; font-size: 0.82rem; transition: background 0.15s; }
+  button:hover { background: #313166; }
+  button.primary { background: #1e3a5f; border-color: #89b4fa; color: #89b4fa; }
+  button.primary:hover { background: #2a4f80; }
+  button.active { background: #2a4f80; border-color: #89b4fa; }
+  .speed-btn.active { background: #1e3a5f; color: #89b4fa; border-color: #89b4fa; }
+  input[type=range] { accent-color: #89b4fa; width: 200px; }
+  .tick-display { font-size: 0.8rem; color: #89b4fa; min-width: 80px; }
+  .winner-banner { display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); background: rgba(8,8,24,0.92); border: 2px solid #89b4fa; border-radius: 10px; padding: 20px 36px; text-align: center; z-index: 10; }
+  .winner-banner h2 { font-size: 1.4rem; color: #89b4fa; margin-bottom: 6px; }
+  .winner-banner p { color: #a6adc8; font-size: 0.85rem; }
+  #arena-wrap { position: relative; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.72rem; color: #a6adc8; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; }
+  .gene-table { width: 100%; border-collapse: collapse; font-size: 0.72rem; }
+  .gene-table td { padding: 3px 5px; border-bottom: 1px solid #1e1e4a; }
+  .gene-table td:first-child { color: #6c7086; }
+  .gene-table td:last-child { font-weight: bold; text-align: right; }
+  .log { font-size: 0.7rem; color: #a6adc8; max-height: 130px; overflow-y: auto; line-height: 1.6; }
+  .log div { border-bottom: 1px solid #1a1a3a; padding: 2px 0; }
+  .log .ev-kill { color: #f38ba8; }
+  .log .ev-hit { color: #f9e2af; }
+  .log .ev-miss { color: #6c7086; }
+  select { background: #1e1e4a; color: #cdd6f4; border: 1px solid #313166; border-radius: 5px; padding: 4px 8px; font-size: 0.8rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🚀 SPACE BATTLE REPLAY</h1>
+  <span class="badge badge-a" id="ship-a-label">Ship A</span>
+  <span style="color:#6c7086;font-size:0.8rem">vs</span>
+  <span class="badge badge-b" id="ship-b-label">Ship B</span>
+  <div style="margin-left:auto;display:flex;gap:8px;align-items:center;">
+    <label style="font-size:0.75rem;color:#6c7086;">Preset:</label>
+    <select id="preset-select">
+      <option value="railgun_vs_laser">Railgun Tank vs Laser Striker</option>
+      <option value="missile_vs_pd">Missile Boat vs PD Fortress</option>
+      <option value="light_swarm">Light Brawler vs Heavy Bruiser</option>
+      <option value="random">Random vs Random</option>
+    </select>
+    <button class="primary" onclick="loadPresetAndStart()">▶ Load & Fight</button>
+  </div>
+</header>
+
+<div class="main">
+  <div id="arena-wrap">
+    <canvas id="arena"></canvas>
+    <div class="winner-banner" id="winner-banner">
+      <h2 id="winner-text">Winner!</h2>
+      <p id="winner-sub"></p>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <!-- Ship A stats -->
+    <div class="panel">
+      <h3>🔵 Ship A</h3>
+      <div class="hp-bar-wrap">
+        <div class="hp-label"><span>Hull</span><span id="a-hp-val">--</span></div>
+        <div class="hp-bar"><div class="hp-fill hp-fill-a" id="a-hp-bar" style="width:100%"></div></div>
+      </div>
+      <div class="hp-bar-wrap">
+        <div class="hp-label"><span>Heat</span><span id="a-heat-val">--</span></div>
+        <div class="hp-bar"><div class="hp-fill heat-fill" id="a-heat-bar" style="width:0%"></div></div>
+      </div>
+      <div class="stat-grid" style="margin-top:8px;">
+        <div class="stat-item"><div class="stat-label">Speed</div><div class="stat-val" id="a-spd">--</div></div>
+        <div class="stat-item"><div class="stat-label">Missiles</div><div class="stat-val" id="a-ammo">--</div></div>
+        <div class="stat-item"><div class="stat-label">Damage Dealt</div><div class="stat-val" id="a-dmg">0</div></div>
+        <div class="stat-item"><div class="stat-label">Range</div><div class="stat-val" id="a-range">--</div></div>
+      </div>
+    </div>
+
+    <!-- Ship B stats -->
+    <div class="panel">
+      <h3>🔴 Ship B</h3>
+      <div class="hp-bar-wrap">
+        <div class="hp-label"><span>Hull</span><span id="b-hp-val">--</span></div>
+        <div class="hp-bar"><div class="hp-fill hp-fill-b" id="b-hp-bar" style="width:100%"></div></div>
+      </div>
+      <div class="hp-bar-wrap">
+        <div class="hp-label"><span>Heat</span><span id="b-heat-val">--</span></div>
+        <div class="hp-bar"><div class="hp-fill heat-fill" id="b-heat-bar" style="width:0%"></div></div>
+      </div>
+      <div class="stat-grid" style="margin-top:8px;">
+        <div class="stat-item"><div class="stat-label">Speed</div><div class="stat-val" id="b-spd">--</div></div>
+        <div class="stat-item"><div class="stat-label">Missiles</div><div class="stat-val" id="b-ammo">--</div></div>
+        <div class="stat-item"><div class="stat-label">Damage Dealt</div><div class="stat-val" id="b-dmg">0</div></div>
+        <div class="stat-item"><div class="stat-label">Range</div><div class="stat-val" id="b-range">--</div></div>
+      </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="panel">
+      <h3>Legend</h3>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#89dceb"></div>Railgun</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f9e2af"></div>Laser beam</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#fab387;border-radius:50%"></div>Missile</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#a6e3a1;border-radius:50%"></div>PD intercept</div>
+      </div>
+    </div>
+
+    <!-- Combat log -->
+    <div class="panel" style="flex:1;">
+      <h3>Combat Log</h3>
+      <div class="log" id="combat-log"></div>
+    </div>
+
+    <!-- Ship A genes -->
+    <div class="panel">
+      <h3>🔵 Ship A — Design</h3>
+      <table class="gene-table" id="genes-a"></table>
+    </div>
+    <div class="panel">
+      <h3>🔴 Ship B — Design</h3>
+      <table class="gene-table" id="genes-b"></table>
+    </div>
+  </div>
+</div>
+
+<div class="controls">
+  <button onclick="togglePlay()" id="play-btn">⏸ Pause</button>
+  <button onclick="restart()">↺ Restart</button>
+  <input type="range" id="scrubber" min="0" max="500" value="0" oninput="scrubTo(this.value)">
+  <span class="tick-display" id="tick-display">Tick 0 / 0</span>
+  <span style="color:#6c7086;font-size:0.8rem;margin-left:8px;">Speed:</span>
+  <button class="speed-btn" onclick="setSpeed(0.5)" id="sp05">0.5×</button>
+  <button class="speed-btn active" onclick="setSpeed(1)" id="sp1">1×</button>
+  <button class="speed-btn" onclick="setSpeed(2)" id="sp2">2×</button>
+  <button class="speed-btn" onclick="setSpeed(4)" id="sp4">4×</button>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════════════════════════════
+const CFG = {
+  arena: 2000,
+  maxTicks: 600,
+  dt: 1,
+  startDist: 1400,
+  railgunSpeed: 80,
+  laserRange: 300,
+  missileSpeed: 25,
+  missileTracking: 0.15,
+  pdRange: 60,
+};
+
+// ═══════════════════════════════════════════════════════════════
+// SHIP DNA PRESETS
+// ═══════════════════════════════════════════════════════════════
+const PRESETS = {
+  railgun_vs_laser: {
+    a: { name: "Railgun Tank", mass:140, thrust:20, maxHeat:200, heatDiss:8, armor:120,
+         sensorRange:900, railgunMounts:3, laserMounts:0, missileTubes:0, pdMounts:1,
+         missileAmmo:0, preferredRange:600 },
+    b: { name: "Laser Striker", mass:55, thrust:55, maxHeat:150, heatDiss:14, armor:60,
+         sensorRange:500, railgunMounts:0, laserMounts:3, missileTubes:0, pdMounts:0,
+         missileAmmo:0, preferredRange:200 },
+  },
+  missile_vs_pd: {
+    a: { name: "Missile Boat", mass:80, thrust:30, maxHeat:120, heatDiss:10, armor:70,
+         sensorRange:1000, railgunMounts:0, laserMounts:0, missileTubes:4, pdMounts:0,
+         missileAmmo:12, preferredRange:800 },
+    b: { name: "PD Fortress", mass:160, thrust:15, maxHeat:250, heatDiss:12, armor:150,
+         sensorRange:700, railgunMounts:2, laserMounts:0, missileTubes:0, pdMounts:2,
+         missileAmmo:0, preferredRange:400 },
+  },
+  light_swarm: {
+    a: { name: "Light Brawler", mass:30, thrust:70, maxHeat:80, heatDiss:18, armor:35,
+         sensorRange:600, railgunMounts:1, laserMounts:1, missileTubes:1, pdMounts:0,
+         missileAmmo:4, preferredRange:150 },
+    b: { name: "Heavy Bruiser", mass:180, thrust:12, maxHeat:300, heatDiss:7, armor:160,
+         sensorRange:800, railgunMounts:3, laserMounts:0, missileTubes:2, pdMounts:2,
+         missileAmmo:8, preferredRange:500 },
+  },
+  random: null,
+};
+
+function randomDNA(name) {
+  const ri = (a,b) => Math.floor(Math.random()*(b-a+1))+a;
+  const rf = (a,b) => a + Math.random()*(b-a);
+  return {
+    name, mass:rf(20,200), thrust:rf(5,80), maxHeat:rf(50,300), heatDiss:rf(2,20),
+    armor:rf(10,150), sensorRange:rf(200,1200),
+    railgunMounts:ri(0,3), laserMounts:ri(0,3), missileTubes:ri(0,4), pdMounts:ri(0,2),
+    missileAmmo:ri(0,12), preferredRange:rf(50,900)
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SIMULATION ENGINE
+// ═══════════════════════════════════════════════════════════════
+let simHistory = [];   // full recorded frames
+let shipADNA = null, shipBDNA = null;
+
+function runFullSim(dnaA, dnaB) {
+  const frames = [];
+  const events = [];
+  let pidCounter = 0;
+
+  // Ship state
+  function makeShip(dna, team, x, y) {
+    return {
+      dna, team, x, y, vx: team===0?1:-1, vy:0,
+      hp: dna.armor, maxHp: dna.armor,
+      heat: 0,
+      missileAmmo: Math.round(dna.missileAmmo),
+      railCd:0, laserCd:0, missileCd:0, pdCd:0,
+      alive:true, dmgDealt:0,
+    };
+  }
+
+  const cx = CFG.arena/2, cy = CFG.arena/2, half = CFG.startDist/2;
+  let sA = makeShip(dnaA, 0, cx-half, cy);
+  let sB = makeShip(dnaB, 1, cx+half, cy);
+
+  let projectiles = [];
+
+  function dist(a,b){ return Math.hypot(a.x-b.x, a.y-b.y); }
+  function angle(a,b){ return Math.atan2(b.y-a.y, b.x-a.x); }
+
+  function thrustToward(ship, tx, ty) {
+    const d = Math.hypot(tx-ship.x, ty-ship.y)+1e-9;
+    const ax = (tx-ship.x)/d * ship.dna.thrust/ship.dna.mass;
+    const ay = (ty-ship.y)/d * ship.dna.thrust/ship.dna.mass;
+    ship.vx += ax; ship.vy += ay;
+    const spd = Math.hypot(ship.vx,ship.vy), cap = ship.dna.thrust*1.5;
+    if(spd>cap){ ship.vx=ship.vx/spd*cap; ship.vy=ship.vy/spd*cap; }
+  }
+
+  function moveTactical(ship, enemy) {
+    if(!enemy.alive) return;
+    const d = dist(ship, enemy);
+    const pref = ship.dna.preferredRange;
+    if(d > pref*1.2) { thrustToward(ship, enemy.x, enemy.y); }
+    else if(d < pref*0.7) { thrustToward(ship, 2*ship.x-enemy.x, 2*ship.y-enemy.y); }
+    else {
+      const ang = angle(ship, enemy)+Math.PI/2;
+      thrustToward(ship, ship.x+Math.cos(ang)*50, ship.y+Math.sin(ang)*50);
+    }
+    const m=100, ar=CFG.arena;
+    if(ship.x<m) ship.vx+=2; if(ship.x>ar-m) ship.vx-=2;
+    if(ship.y<m) ship.vy+=2; if(ship.y>ar-m) ship.vy-=2;
+    ship.x+=ship.vx; ship.y+=ship.vy;
+  }
+
+  function fireWeapons(ship, enemy, tick) {
+    if(!enemy.alive || ship.heat >= ship.dna.maxHeat*0.9) return;
+    const d = dist(ship, enemy);
+    const dna = ship.dna;
+    const laserHits = [];
+
+    // Railgun
+    if(dna.railgunMounts>=1 && ship.railCd<=0 && d<dna.sensorRange) {
+      for(let i=0;i<Math.round(dna.railgunMounts);i++){
+        const ang = angle(ship,enemy) + (Math.random()-0.5)*0.08;
+        projectiles.push({id:pidCounter++,x:ship.x,y:ship.y,
+          vx:Math.cos(ang)*CFG.railgunSpeed, vy:Math.sin(ang)*CFG.railgunSpeed,
+          dmg:12, type:'railgun', ownerId:ship.team, alive:true, age:0, target:null});
+        ship.heat+=15;
+      }
+      ship.railCd = Math.max(3, Math.round(20-dna.railgunMounts*2));
+    }
+
+    // Laser (instant)
+    if(dna.laserMounts>=1 && ship.laserCd<=0 && d<CFG.laserRange) {
+      const falloff = Math.max(0.1, 1-d/CFG.laserRange);
+      const dmg = 8*dna.laserMounts*falloff;
+      enemy.hp -= dmg; ship.dmgDealt += dmg;
+      ship.heat += 20*dna.laserMounts;
+      ship.laserCd = 8;
+      laserHits.push({x1:ship.x,y1:ship.y,x2:enemy.x,y2:enemy.y,alpha:1.0});
+      if(enemy.hp<=0){ enemy.alive=false; events.push({tick,msg:`🔴 Ship ${enemy.team===0?'A':'B'} destroyed by laser!`,cls:'ev-kill'}); }
+      else events.push({tick,msg:`⚡ Laser hit! ${dmg.toFixed(1)} dmg`,cls:'ev-hit'});
+    }
+
+    // Missiles
+    if(dna.missileTubes>=1 && ship.missileCd<=0 && ship.missileAmmo>0 && d<dna.sensorRange) {
+      const ang = angle(ship,enemy);
+      projectiles.push({id:pidCounter++,x:ship.x,y:ship.y,
+        vx:Math.cos(ang)*CFG.missileSpeed, vy:Math.sin(ang)*CFG.missileSpeed,
+        dmg:30, type:'missile', ownerId:ship.team, alive:true, age:0, target:enemy});
+      ship.heat+=5; ship.missileAmmo--;
+      ship.missileCd = Math.max(4, Math.round(15/Math.max(1,dna.missileTubes)));
+    }
+
+    // Point Defense
+    if(dna.pdMounts>=1 && ship.pdCd<=0) {
+      for(let p of projectiles) {
+        if(p.alive && p.type==='missile' && p.ownerId!==ship.team) {
+          const pd = Math.hypot(p.x-ship.x, p.y-ship.y);
+          if(pd<CFG.pdRange){ p.alive=false; ship.pdCd=5;
+            events.push({tick,msg:`🛡 PD intercept!`,cls:'ev-hit'}); break; }
+        }
+      }
+    }
+
+    ship.railCd=Math.max(0,ship.railCd-1);
+    ship.laserCd=Math.max(0,ship.laserCd-1);
+    ship.missileCd=Math.max(0,ship.missileCd-1);
+    ship.pdCd=Math.max(0,ship.pdCd-1);
+    return laserHits;
+  }
+
+  function updateProjectiles(tick) {
+    const dead=[];
+    for(let p of projectiles){
+      if(!p.alive){dead.push(p);continue;}
+      // Missile steering
+      if(p.type==='missile' && p.target && p.target.alive){
+        const tx=p.target.x, ty=p.target.y;
+        const d=Math.hypot(tx-p.x,ty-p.y)+1e-9;
+        const dvx=(tx-p.x)/d*CFG.missileSpeed, dvy=(ty-p.y)/d*CFG.missileSpeed;
+        const tr=CFG.missileTracking;
+        p.vx=p.vx*(1-tr)+dvx*tr; p.vy=p.vy*(1-tr)+dvy*tr;
+        const spd=Math.hypot(p.vx,p.vy);
+        if(spd>0){p.vx=p.vx/spd*CFG.missileSpeed;p.vy=p.vy/spd*CFG.missileSpeed;}
+      }
+      p.x+=p.vx; p.y+=p.vy; p.age++;
+      const ar=CFG.arena;
+      if(p.x<-100||p.x>ar+100||p.y<-100||p.y>ar+100) p.alive=false;
+      if(p.type==='railgun'&&p.age>60) p.alive=false;
+      if(p.type==='missile'&&p.age>140) p.alive=false;
+      if(!p.alive){dead.push(p);continue;}
+
+      // Hit detection
+      for(let ship of [sA,sB]){
+        if(!ship.alive||p.ownerId===ship.team) continue;
+        const hitR = Math.max(5, Math.pow(ship.dna.mass,0.4));
+        if(Math.hypot(p.x-ship.x,p.y-ship.y)<hitR){
+          ship.hp-=p.dmg;
+          const attacker = p.ownerId===sA.team?sA:sB;
+          attacker.dmgDealt+=p.dmg;
+          if(ship.hp<=0){ship.alive=false;
+            events.push({tick,msg:`💥 Ship ${ship.team===0?'A':'B'} destroyed by ${p.type}!`,cls:'ev-kill'});}
+          else events.push({tick,msg:`🎯 ${p.type} hit: ${p.dmg.toFixed(0)} dmg`,cls:'ev-hit'});
+          p.alive=false; dead.push(p); break;
+        }
+      }
+    }
+    for(let p of dead){ const i=projectiles.indexOf(p); if(i>=0) projectiles.splice(i,1); }
+  }
+
+  // Main loop
+  for(let tick=0;tick<CFG.maxTicks;tick++){
+    if(!sA.alive||!sB.alive) break;
+    moveTactical(sA, sB);
+    moveTactical(sB, sA);
+    const laserA = fireWeapons(sA, sB, tick) || [];
+    const laserB = fireWeapons(sB, sA, tick) || [];
+    updateProjectiles(tick);
+    // Heat dissipation
+    sA.heat=Math.max(0, sA.heat-sA.dna.heatDiss);
+    sB.heat=Math.max(0, sB.heat-sB.dna.heatDiss);
+
+    // Record frame
+    frames.push({
+      tick,
+      ax:sA.x, ay:sA.y, avx:sA.vx, avy:sA.vy,
+      aHp:Math.max(0,sA.hp), aHeat:sA.heat, aAmmo:sA.missileAmmo, aDmg:sA.dmgDealt,
+      bx:sB.x, by:sB.y, bvx:sB.vx, bvy:sB.vy,
+      bHp:Math.max(0,sB.hp), bHeat:sB.heat, bAmmo:sB.missileAmmo, bDmg:sB.dmgDealt,
+      aAlive:sA.alive, bAlive:sB.alive,
+      projectiles: projectiles.filter(p=>p.alive).map(p=>({x:p.x,y:p.y,type:p.type,id:p.id})),
+      lasers: [...laserA.map(l=>({...l,team:0})), ...laserB.map(l=>({...l,team:1}))],
+    });
+  }
+
+  let winner = null;
+  if(!sA.alive && sB.alive) winner='B';
+  else if(!sB.alive && sA.alive) winner='A';
+  else winner = sA.hp >= sB.hp ? 'A' : 'B';
+
+  return {frames, events, winner, aFinalHp:Math.max(0,sA.hp), bFinalHp:Math.max(0,sB.hp)};
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RENDERER
+// ═══════════════════════════════════════════════════════════════
+const canvas = document.getElementById('arena');
+const ctx = canvas.getContext('2d');
+let currentTick = 0;
+let playing = true;
+let speed = 1;
+let animHandle = null;
+let lastTime = 0;
+let accum = 0;
+let simResult = null;
+let laserFlashes = [];  // {x1,y1,x2,y2,alpha,team}
+
+function sizeCanvas() {
+  const wrap = document.getElementById('arena-wrap');
+  const s = Math.min(wrap.clientWidth - 24, wrap.clientHeight - 24, 700);
+  canvas.width = s; canvas.height = s;
+}
+sizeCanvas();
+window.addEventListener('resize', () => { sizeCanvas(); if(simResult) drawFrame(currentTick); });
+
+function toCanvas(wx, wy) {
+  const sc = canvas.width / CFG.arena;
+  return [wx*sc, wy*sc];
+}
+
+function drawFrame(tick) {
+  if(!simResult || !simResult.frames.length) return;
+  const f = simResult.frames[Math.min(tick, simResult.frames.length-1)];
+  const W = canvas.width, H = canvas.height;
+  const sc = W / CFG.arena;
+
+  // Background
+  ctx.fillStyle = '#040410';
+  ctx.fillRect(0,0,W,H);
+
+  // Stars (static seed)
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  for(let i=0;i<120;i++){
+    const sx=((i*137.5%1)*W), sy=((i*97.3%1)*H);
+    ctx.fillRect(sx,sy,1,1);
+  }
+
+  // Grid lines (faint)
+  ctx.strokeStyle='rgba(30,30,74,0.4)'; ctx.lineWidth=0.5;
+  for(let g=0;g<CFG.arena;g+=200){
+    const gsc=g*sc;
+    ctx.beginPath(); ctx.moveTo(gsc,0); ctx.lineTo(gsc,H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0,gsc); ctx.lineTo(W,gsc); ctx.stroke();
+  }
+
+  // Decay laser flashes
+  for(let i=laserFlashes.length-1;i>=0;i--){
+    const lf=laserFlashes[i];
+    if(lf.sourceTick===tick){
+      lf.alpha=1.0;
+    }
+    const [x1,y1]=toCanvas(lf.x1,lf.y1);
+    const [x2,y2]=toCanvas(lf.x2,lf.y2);
+    ctx.save();
+    ctx.globalAlpha=lf.alpha;
+    ctx.strokeStyle=lf.team===0?'#89b4fa':'#f38ba8';
+    ctx.lineWidth=2;
+    ctx.shadowColor=lf.team===0?'#89b4fa':'#f38ba8';
+    ctx.shadowBlur=6;
+    ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+    ctx.restore();
+    lf.alpha-=0.18;
+    if(lf.alpha<=0) laserFlashes.splice(i,1);
+  }
+  // Add new lasers from this frame
+  for(let l of f.lasers||[]) {
+    laserFlashes.push({...l, sourceTick:tick, alpha:1.0});
+  }
+
+  // Projectiles
+  for(let p of f.projectiles) {
+    const [px,py]=toCanvas(p.x,p.y);
+    ctx.save();
+    if(p.type==='railgun'){
+      ctx.fillStyle='#89dceb';
+      ctx.shadowColor='#89dceb'; ctx.shadowBlur=4;
+      ctx.fillRect(px-2,py-2,4,4);
+    } else if(p.type==='missile'){
+      ctx.fillStyle='#fab387';
+      ctx.shadowColor='#fab387'; ctx.shadowBlur=8;
+      ctx.beginPath(); ctx.arc(px,py,4,0,Math.PI*2); ctx.fill();
+      // Exhaust trail
+      ctx.fillStyle='rgba(250,179,135,0.3)';
+      ctx.beginPath(); ctx.arc(px-p.vx*0.3*sc,py-p.vy*0.3*sc,2,0,Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Ships
+  function drawShip(x, y, hp, maxHp, heat, maxHeat, alive, team, vx, vy) {
+    const [cx2,cy2]=toCanvas(x,y);
+    if(!alive){ // Explosion
+      ctx.save();
+      ctx.globalAlpha=0.5;
+      const grad=ctx.createRadialGradient(cx2,cy2,2,cx2,cy2,20);
+      grad.addColorStop(0,'#f38ba8'); grad.addColorStop(1,'transparent');
+      ctx.fillStyle=grad; ctx.beginPath(); ctx.arc(cx2,cy2,20,0,Math.PI*2); ctx.fill();
+      ctx.restore(); return;
+    }
+    const hpFrac = hp/maxHp;
+    const heatFrac = heat/maxHeat;
+    const baseCol = team===0?'#89b4fa':'#f38ba8';
+    const sz = Math.max(8, Math.pow(maxHp,0.35)*sc*0.18);
+
+    // Glow
+    ctx.save();
+    ctx.shadowColor=baseCol; ctx.shadowBlur=14;
+    ctx.strokeStyle=baseCol; ctx.lineWidth=1.5;
+    // Ship body (diamond for A, triangle for B)
+    ctx.beginPath();
+    if(team===0){
+      ctx.moveTo(cx2,cy2-sz); ctx.lineTo(cx2+sz,cy2);
+      ctx.lineTo(cx2,cy2+sz); ctx.lineTo(cx2-sz,cy2); ctx.closePath();
+    } else {
+      ctx.moveTo(cx2, cy2-sz); ctx.lineTo(cx2+sz, cy2+sz*0.7);
+      ctx.lineTo(cx2-sz, cy2+sz*0.7); ctx.closePath();
+    }
+    ctx.fillStyle=`rgba(${team===0?'137,180,250':'243,139,168'},0.15)`;
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+
+    // Engine glow (thrust direction)
+    const spd=Math.hypot(vx,vy);
+    if(spd>0.5){
+      const ex=cx2-vx/spd*sz*1.2, ey=cy2-vy/spd*sz*1.2;
+      const grad=ctx.createRadialGradient(ex,ey,0,ex,ey,sz*0.8);
+      grad.addColorStop(0,'rgba(166,227,161,0.8)'); grad.addColorStop(1,'transparent');
+      ctx.save(); ctx.globalAlpha=0.5;
+      ctx.fillStyle=grad; ctx.beginPath(); ctx.arc(ex,ey,sz*0.8,0,Math.PI*2); ctx.fill();
+      ctx.restore();
+    }
+
+    // HP bar above ship
+    const bw=sz*3, bh=4, bx=cx2-bw/2, by=cy2-sz-10;
+    ctx.fillStyle='#1e1e4a'; ctx.fillRect(bx,by,bw,bh);
+    const hpColor=hpFrac>0.6?'#a6e3a1':hpFrac>0.3?'#f9e2af':'#f38ba8';
+    ctx.fillStyle=hpColor; ctx.fillRect(bx,by,bw*hpFrac,bh);
+
+    // Heat bar
+    if(heatFrac>0.05){
+      ctx.fillStyle='#1e1e4a'; ctx.fillRect(bx,by+5,bw,3);
+      ctx.fillStyle=`rgba(249,226,175,${heatFrac})`; ctx.fillRect(bx,by+5,bw*heatFrac,3);
+    }
+  }
+
+  drawShip(f.ax,f.ay,f.aHp,shipADNA.armor,f.aHeat,shipADNA.maxHeat,f.aAlive,0,f.avx,f.avy);
+  drawShip(f.bx,f.by,f.bHp,shipBDNA.armor,f.bHeat,shipBDNA.maxHeat,f.bAlive,1,f.bvx,f.bvy);
+
+  // Update sidebar
+  document.getElementById('a-hp-val').textContent = `${f.aHp.toFixed(0)} / ${shipADNA.armor.toFixed(0)}`;
+  document.getElementById('a-hp-bar').style.width = (f.aHp/shipADNA.armor*100)+'%';
+  document.getElementById('a-heat-val').textContent = `${f.aHeat.toFixed(0)} / ${shipADNA.maxHeat.toFixed(0)}`;
+  document.getElementById('a-heat-bar').style.width = (f.aHeat/shipADNA.maxHeat*100)+'%';
+  document.getElementById('a-spd').textContent = Math.hypot(f.avx,f.avy).toFixed(1);
+  document.getElementById('a-ammo').textContent = f.aAmmo;
+  document.getElementById('a-dmg').textContent = f.aDmg.toFixed(0);
+  document.getElementById('a-range').textContent = shipADNA.preferredRange.toFixed(0);
+
+  document.getElementById('b-hp-val').textContent = `${f.bHp.toFixed(0)} / ${shipBDNA.armor.toFixed(0)}`;
+  document.getElementById('b-hp-bar').style.width = (f.bHp/shipBDNA.armor*100)+'%';
+  document.getElementById('b-heat-val').textContent = `${f.bHeat.toFixed(0)} / ${shipBDNA.maxHeat.toFixed(0)}`;
+  document.getElementById('b-heat-bar').style.width = (f.bHeat/shipBDNA.maxHeat*100)+'%';
+  document.getElementById('b-spd').textContent = Math.hypot(f.bvx,f.bvy).toFixed(1);
+  document.getElementById('b-ammo').textContent = f.bAmmo;
+  document.getElementById('b-dmg').textContent = f.bDmg.toFixed(0);
+  document.getElementById('b-range').textContent = shipBDNA.preferredRange.toFixed(0);
+
+  document.getElementById('tick-display').textContent = `Tick ${tick} / ${simResult.frames.length}`;
+  document.getElementById('scrubber').value = tick;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ANIMATION LOOP
+// ═══════════════════════════════════════════════════════════════
+function animLoop(ts) {
+  animHandle = requestAnimationFrame(animLoop);
+  if(!playing || !simResult) return;
+  const delta = ts - lastTime; lastTime = ts;
+  accum += delta;
+  const msPerTick = 50 / speed;
+  while(accum >= msPerTick && currentTick < simResult.frames.length - 1) {
+    accum -= msPerTick;
+    currentTick++;
+  }
+  drawFrame(currentTick);
+
+  // Update combat log with events up to this tick
+  const log = document.getElementById('combat-log');
+  const visible = simResult.events.filter(e=>e.tick<=currentTick);
+  const recent = visible.slice(-20).reverse();
+  log.innerHTML = recent.map(e=>`<div class="${e.cls}">[${e.tick}] ${e.msg}</div>`).join('');
+
+  // Show winner banner when done
+  if(currentTick >= simResult.frames.length-1 && playing) {
+    playing = false;
+    document.getElementById('play-btn').textContent = '▶ Play';
+    const banner = document.getElementById('winner-banner');
+    banner.style.display = 'block';
+    document.getElementById('winner-text').textContent =
+      `🏆 Ship ${simResult.winner} Wins!`;
+    document.getElementById('winner-sub').textContent =
+      `${simResult.winner==='A'?shipADNA.name:shipBDNA.name} — HP remaining: ${
+        simResult.winner==='A'?simResult.aFinalHp.toFixed(0):simResult.bFinalHp.toFixed(0)}`;
+  }
+}
+
+function togglePlay() {
+  playing = !playing;
+  document.getElementById('play-btn').textContent = playing ? '⏸ Pause' : '▶ Play';
+  if(playing) { lastTime = performance.now(); accum = 0; }
+}
+
+function restart() {
+  document.getElementById('winner-banner').style.display='none';
+  currentTick = 0; accum = 0; lastTime = performance.now();
+  laserFlashes = [];
+  playing = true;
+  document.getElementById('play-btn').textContent = '⏸ Pause';
+}
+
+function scrubTo(val) {
+  currentTick = parseInt(val);
+  laserFlashes = [];
+  drawFrame(currentTick);
+}
+
+function setSpeed(s) {
+  speed = s;
+  document.querySelectorAll('.speed-btn').forEach(b=>b.classList.remove('active'));
+  const ids = {0.5:'sp05',1:'sp1',2:'sp2',4:'sp4'};
+  document.getElementById(ids[s])?.classList.add('active');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// LOAD PRESET
+// ═══════════════════════════════════════════════════════════════
+function populateGeneTable(tableId, dna) {
+  const keys = ['mass','thrust','armor','maxHeat','heatDiss','sensorRange',
+                'railgunMounts','laserMounts','missileTubes','pdMounts','missileAmmo','preferredRange'];
+  const labels = {'mass':'Mass','thrust':'Thrust','armor':'Armor HP','maxHeat':'Heat Cap',
+    'heatDiss':'Heat Diss','sensorRange':'Sensor Range','railgunMounts':'Railguns',
+    'laserMounts':'Lasers','missileTubes':'Missile Tubes','pdMounts':'Point Defense',
+    'missileAmmo':'Missile Ammo','preferredRange':'Preferred Range'};
+  const t = document.getElementById(tableId);
+  t.innerHTML = keys.map(k=>`<tr><td>${labels[k]}</td><td>${typeof dna[k]==='number'?dna[k].toFixed(1):dna[k]}</td></tr>`).join('');
+}
+
+function loadPresetAndStart() {
+  document.getElementById('winner-banner').style.display='none';
+  const key = document.getElementById('preset-select').value;
+  const preset = PRESETS[key];
+  shipADNA = preset ? {...preset.a} : randomDNA('Ship A');
+  shipBDNA = preset ? {...preset.b} : randomDNA('Ship B');
+
+  document.getElementById('ship-a-label').textContent = shipADNA.name;
+  document.getElementById('ship-b-label').textContent = shipBDNA.name;
+  populateGeneTable('genes-a', shipADNA);
+  populateGeneTable('genes-b', shipBDNA);
+
+  simResult = runFullSim(shipADNA, shipBDNA);
+  document.getElementById('scrubber').max = simResult.frames.length;
+  currentTick = 0; accum = 0; lastTime = performance.now();
+  laserFlashes = [];
+  playing = true;
+  document.getElementById('play-btn').textContent = '⏸ Pause';
+}
+
+// Boot
+loadPresetAndStart();
+requestAnimationFrame(animLoop);
+</script>
+</body>
+</html>
